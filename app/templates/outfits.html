@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block icerik %}
+<h2 class="mb-3">Kombinlerim</h2>
+
+<div class="row">
+  {% for k in kombinler %}
+  <div class="col-md-6 mb-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <h5 class="card-title">{{ k.outfit_name }}</h5>
+
+        <div class="d-flex gap-2 flex-wrap mb-3">
+          {% for p in parcalar.get(k.outfit_id, []) %}
+            {% if p.image_url %}
+              <img src="{{ url_for('static', filename=p.image_url) }}" title="{{ p.name }}"
+                   class="rounded border" style="width:84px;height:84px;object-fit:cover">
+            {% else %}
+              <div title="{{ p.name }}" class="rounded border"
+                   style="width:84px;height:84px;background:{{ p.hex_code or '#dddddd' }}"></div>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        <p class="card-text">{{ k.items }}</p>
+        <p class="text-muted mb-3">{{ k.item_count }} parça · {{ k.times_worn }} kez giyildi</p>
+
+        <form method="post" action="{{ url_for('kombin_giy', kombin_id=k.outfit_id) }}" class="mb-2">
+          <button class="btn btn-success btn-sm">👚 Bugün giydim</button>
+        </form>
+
+        <form method="post" action="{{ url_for('kombin_kopyala', kombin_id=k.outfit_id) }}" class="d-flex gap-2">
+          <input type="text" name="yeni_ad" class="form-control form-control-sm" placeholder="Kopya için yeni isim">
+          <button class="btn btn-outline-secondary btn-sm">Kopyala</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

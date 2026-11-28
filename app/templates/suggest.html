@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block icerik %}
+<h2 class="mb-3">Yarın ne giyeyim?</h2>
+
+<form method="post" class="card card-body mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label">Mevsim</label>
+      <select name="mevsim" class="form-select">
+        {% for m in mevsimler %}
+          <option {{ 'selected' if m.name == secili_mevsim }}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">Etkinlik</label>
+      <select name="etkinlik" class="form-select">
+        {% for e in etkinlikler %}
+          <option {{ 'selected' if e.name == secili_etkinlik }}>{{ e.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <button class="btn btn-primary w-100">✨ Beni giydir</button>
+    </div>
+  </div>
+</form>
+
+{% if oneri is not none %}
+  {% if oneri|length < 2 %}
+    <div class="alert alert-warning">
+      Bu mevsim ve etkinlik için renkleri uyumlu bir kombin çıkaramadım.
+      Başka bir seçim dene ya da dolabına yeni parça ekle. Kirli parçalar önerilmez, yıkamayı da kontrol et.
+    </div>
+  {% else %}
+    <div class="row row-cols-2 row-cols-md-4 g-3 mb-3">
+      {% for p in oneri %}
+      <div class="col">
+        <div class="card h-100">
+          {% if p.image_url %}
+            <img src="{{ url_for('static', filename=p.image_url) }}" class="card-img-top"
+                 style="height:180px;object-fit:cover" alt="{{ p.name }}">
+          {% else %}
+            <div class="card-img-top" style="height:180px;background:{{ p.hex_code or '#dddddd' }}"></div>
+          {% endif %}
+          <div class="card-body">
+            <h6 class="mb-1">{{ p.name }}</h6>
+            <p class="text-muted small mb-0">{{ p.category }} · {{ p.color }}</p>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <form method="post" action="{{ url_for('oner_kaydet') }}" class="d-flex gap-2 flex-wrap">
+      {% for p in oneri %}<input type="hidden" name="kiyafet" value="{{ p.item_id }}">{% endfor %}
+      <input type="text" name="isim" class="form-control" style="max-width:280px"
+             placeholder="Kombine bir isim ver (isteğe bağlı)">
+      <button class="btn btn-success">💾 Bu kombini kaydet</button>
+    </form>
+    <p class="text-muted small mt-2">Beğenmediysen yukarıdaki butona tekrar bas, yeni bir öneri gelir.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}
