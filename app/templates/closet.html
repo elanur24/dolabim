@@ -1,14 +1,25 @@
 {% extends "base.html" %}
 {% block icerik %}
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-  <h2 class="mb-0">Dolabım</h2>
+  <h2 class="mb-0">{{ 'Takılarım' if taki_mi else 'Dolabım' }}</h2>
   <div class="d-flex gap-2">
-    <a class="btn btn-success" href="{{ url_for('parca_ekle') }}">➕ Parça ekle</a>
-    <form method="post" action="{{ url_for('yika') }}">
-      <button class="btn btn-primary">🧺 Kirlileri yıka</button>
-    </form>
+    {% if taki_mi %}
+      <a class="btn btn-success" href="{{ url_for('parca_ekle', kategori=taki_id) }}">➕ Takı ekle</a>
+    {% else %}
+      <a class="btn btn-success" href="{{ url_for('parca_ekle') }}">➕ Parça ekle</a>
+      <form method="post" action="{{ url_for('yika') }}">
+        <button class="btn btn-primary">🧺 Kirlileri yıka</button>
+      </form>
+    {% endif %}
   </div>
 </div>
+
+{% if not parcalar %}
+  <div class="alert alert-secondary">
+    {% if taki_mi %}Henüz takı eklemedin. Kolye, yüzük, küpe, bileklik… "Takı ekle" ile başlayabilirsin.
+    {% else %}Dolabın şimdilik boş. İlk parçanı ekleyebilirsin.{% endif %}
+  </div>
+{% endif %}
 
 <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
   {% for p in parcalar %}
@@ -28,7 +39,9 @@
         <h6 class="card-title mb-1">{{ p.name }}</h6>
         <p class="text-muted small mb-2">{{ p.category }} · {{ p.color }}</p>
         <div class="d-flex justify-content-between align-items-center mb-2">
-          {% if p.is_clean %}
+          {% if taki_mi %}
+            <span class="badge bg-warning text-dark">💍 Takı</span>
+          {% elif p.is_clean %}
             <span class="badge bg-success">Temiz</span>
           {% else %}
             <span class="badge bg-danger">Kirli</span>
@@ -41,6 +54,7 @@
           <form method="post" action="{{ url_for('parca_foto', parca_id=p.item_id) }}"
                 enctype="multipart/form-data" class="mt-2">
             <input type="file" name="foto" accept="image/*" class="form-control form-control-sm mb-1" required>
+            {% if taki_mi %}<input type="hidden" name="geri" value="takilar">{% endif %}
             <button class="btn btn-outline-secondary btn-sm w-100">Kaydet</button>
           </form>
         </details>

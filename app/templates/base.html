@@ -14,9 +14,11 @@
       {% if session.get('kullanici_id') %}
       <div class="navbar-nav me-auto flex-wrap">
         <a class="nav-link" href="{{ url_for('dolap') }}">Dolabım</a>
+        <a class="nav-link" href="{{ url_for('takilar') }}">Takılarım</a>
         <a class="nav-link" href="{{ url_for('kombinler') }}">Kombinlerim</a>
         <a class="nav-link" href="{{ url_for('parca_ekle') }}">Parça Ekle</a>
         <a class="nav-link" href="{{ url_for('oner') }}">Yarın Ne Giyeyim?</a>
+        <a class="nav-link" href="{{ url_for('kesfet') }}">🌍 Keşfet</a>
       </div>
       <div class="d-flex align-items-center gap-2">
         <span class="navbar-text">👤 {{ session['kullanici_adi'] }}</span>

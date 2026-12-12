@@ -1,13 +1,27 @@
 {% extends "base.html" %}
 {% block icerik %}
-<h2 class="mb-3">Kombinlerim</h2>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h2 class="mb-0">Kombinlerim</h2>
+  <a class="btn btn-success" href="{{ url_for('kombin_olustur') }}">➕ Yeni kombin oluştur</a>
+</div>
+
+{% if not kombinler %}
+  <div class="alert alert-secondary">Henüz kombinin yok. "Yeni kombin oluştur" ile ya da "Yarın Ne Giyeyim?" önerisinden kombin kaydedebilirsin.</div>
+{% endif %}
 
 <div class="row">
   {% for k in kombinler %}
   <div class="col-md-6 mb-4">
     <div class="card h-100">
       <div class="card-body">
-        <h5 class="card-title">{{ k.outfit_name }}</h5>
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <h5 class="card-title">{{ k.outfit_name }}</h5>
+          {% if k.is_public %}
+            <span class="badge bg-info text-dark">🌍 Herkese açık</span>
+          {% else %}
+            <span class="badge bg-secondary">🔒 Gizli</span>
+          {% endif %}
+        </div>
 
         <div class="d-flex gap-2 flex-wrap mb-3">
           {% for p in parcalar.get(k.outfit_id, []) %}
@@ -15,8 +29,10 @@
               <img src="{{ url_for('static', filename=p.image_url) }}" title="{{ p.name }}"
                    class="rounded border" style="width:84px;height:84px;object-fit:cover">
             {% else %}
-              <div title="{{ p.name }}" class="rounded border"
-                   style="width:84px;height:84px;background:{{ p.hex_code or '#dddddd' }}"></div>
+              <div title="{{ p.name }}" class="rounded border d-flex align-items-center justify-content-center"
+                   style="width:84px;height:84px;background:{{ p.hex_code or '#dddddd' }}">
+                {% if p.category == 'Takı' %}💍{% endif %}
+              </div>
             {% endif %}
           {% endfor %}
         </div>
@@ -24,9 +40,29 @@
         <p class="card-text">{{ k.items }}</p>
         <p class="text-muted mb-3">{{ k.item_count }} parça · {{ k.times_worn }} kez giyildi</p>
 
-        <form method="post" action="{{ url_for('kombin_giy', kombin_id=k.outfit_id) }}" class="mb-2">
-          <button class="btn btn-success btn-sm">👚 Bugün giydim</button>
+        <div class="d-flex gap-2 flex-wrap mb-2">
+          <form method="post" action="{{ url_for('kombin_giy', kombin_id=k.outfit_id) }}">
+            <button class="btn btn-success btn-sm">👚 Bugün giydim</button>
+          </form>
+          <form method="post" action="{{ url_for('kombin_gorunurluk', kombin_id=k.outfit_id) }}">
+            {% if k.is_public %}
+              <input type="hidden" name="herkese_acik" value="0">
+              <button class="btn btn-outline-secondary btn-sm">🔒 Gizle</button>
+            {% else %}
+              <input type="hidden" name="herkese_acik" value="1">
+              <button class="btn btn-outline-info btn-sm">🌍 Keşfet'te paylaş</button>
+            {% endif %}
+          </form>
+        </div>
+
+        {% if takilar %}
+        <form method="post" action="{{ url_for('kombin_taki_ekle', kombin_id=k.outfit_id) }}" class="d-flex gap-2 mb-2">
+          <select name="taki_id" class="form-select form-select-sm">
+            {% for t in takilar %}<option value="{{ t.item_id }}">💍 {{ t.name }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-outline-warning btn-sm text-nowrap">Takı ekle</button>
         </form>
+        {% endif %}
 
         <form method="post" action="{{ url_for('kombin_kopyala', kombin_id=k.outfit_id) }}" class="d-flex gap-2">
           <input type="text" name="yeni_ad" class="form-control form-control-sm" placeholder="Kopya için yeni isim">

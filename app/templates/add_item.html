@@ -16,7 +16,7 @@
     <div class="col-md-4">
       <label class="form-label">Kategori</label>
       <select name="category_id" class="form-select" required>
-        {% for k in kategoriler %}<option value="{{ k.category_id }}">{{ k.name }}</option>{% endfor %}
+        {% for k in kategoriler %}<option value="{{ k.category_id }}" {{ 'selected' if k.category_id == secili_kategori }}>{{ k.name }}</option>{% endfor %}
       </select>
     </div>
     <div class="col-md-4">

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block icerik %}
+<h2 class="mb-3">Yeni kombin oluştur</h2>
+
+{% if not gruplar %}
+  <div class="alert alert-secondary">Kombin oluşturmak için önce dolabına parça eklemelisin.</div>
+{% else %}
+<form method="post" class="card card-body mb-4">
+  <div class="row g-3 mb-3">
+    <div class="col-md-5">
+      <label class="form-label">Kombin adı</label>
+      <input type="text" name="isim" class="form-control" maxlength="100" placeholder="Örn. Cuma akşamı" required>
+    </div>
+    <div class="col-md-7">
+      <label class="form-label">Not (isteğe bağlı)</label>
+      <input type="text" name="not" class="form-control" maxlength="255" placeholder="Örn. Doğum günü yemeği için">
+    </div>
+  </div>
+
+  {% for kategori, liste in gruplar.items() %}
+    <h6 class="mt-2">{{ '💍 ' if kategori == 'Takı' }}{{ kategori }}</h6>
+    <div class="row row-cols-2 row-cols-md-4 row-cols-lg-6 g-2 mb-2">
+      {% for p in liste %}
+      <div class="col">
+        <label class="card h-100" style="cursor:pointer">
+          {% if p.image_url %}
+            <img src="{{ url_for('static', filename=p.image_url) }}" class="card-img-top"
+                 style="height:110px;object-fit:cover" alt="{{ p.name }}">
+          {% else %}
+            <div class="card-img-top" style="height:110px;background:{{ p.hex_code or '#dddddd' }}"></div>
+          {% endif %}
+          <div class="card-body p-2">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="parca" value="{{ p.item_id }}">
+              <span class="small">{{ p.name }}</span>
+            </div>
+            {% if kategori != 'Takı' and not p.is_clean %}
+              <span class="badge bg-danger mt-1">Kirli</span>
+            {% endif %}
+          </div>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  <div class="form-check my-3">
+    <input class="form-check-input" type="checkbox" name="herkese_acik" value="1" id="paylas">
+    <label class="form-check-label" for="paylas">
+      🌍 Keşfet'te paylaş <span class="text-muted small">(işaretlemezsen kombini sadece sen görürsün)</span>
+    </label>
+  </div>
+
+  <button class="btn btn-success">💾 Kombini kaydet</button>
+</form>
+{% endif %}
+{% endblock %}

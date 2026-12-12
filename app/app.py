@@ -14,6 +14,7 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # en fazla 5 MB
 YUKLEME_KLASORU = os.path.join(app.root_path, "static", "uploads")
 os.makedirs(YUKLEME_KLASORU, exist_ok=True)
 IZINLI_UZANTILAR = {"png", "jpg", "jpeg", "webp", "gif"}
+TAKI = "Takı"  # takı kategorisinin veri tabanındaki adı
 
 BAGLANTI = (
     "DRIVER={ODBC Driver 18 for SQL Server};"
@@ -63,6 +64,77 @@ def kombin_benim_mi(kombin_id):
         "SELECT 1 FROM outfits WHERE outfit_id = ? AND user_id = ?",
         (kombin_id, uid()),
     ))
+
+
+def taki_kategori_id():
+    satir = sorgula("SELECT category_id FROM categories WHERE name = ?", (TAKI,))
+    return satir[0].category_id if satir else None
+
+
+def parca_listesi(taki_mi):
+    """Kullanıcının kıyafetlerini ya da takılarını döndürür."""
+    kosul = "c.name = ?" if taki_mi else "c.name <> ?"
+    return sorgula(
+        f"""
+        SELECT i.item_id, i.name, c.name AS category, co.name AS color,
+               co.hex_code, b.name AS brand, i.price, i.wear_count,
+               i.is_clean, i.image_url
+        FROM clothing_items i
+        JOIN categories c ON c.category_id = i.category_id
+        JOIN colors co    ON co.color_id   = i.color_id
+        LEFT JOIN brands b ON b.brand_id   = i.brand_id
+        WHERE i.user_id = ? AND {kosul}
+        ORDER BY c.name, i.name
+        """,
+        (uid(), TAKI),
+    )
+
+
+def kombin_parcalari(kosul_sql, parametreler):
+    """Kombin id'sine göre gruplanmış parça listesi (fotoğraf gösterimi için)."""
+    satirlar = sorgula(
+        f"""
+        SELECT oi.outfit_id, i.name, i.image_url, co.hex_code, c.name AS category
+        FROM outfit_items oi
+        JOIN outfits o        ON o.outfit_id   = oi.outfit_id
+        JOIN clothing_items i ON i.item_id     = oi.item_id
+        JOIN colors co        ON co.color_id   = i.color_id
+        JOIN categories c     ON c.category_id = i.category_id
+        WHERE {kosul_sql}
+        ORDER BY oi.outfit_id, i.category_id
+        """,
+        parametreler,
+    )
+    parcalar = {}
+    for s in satirlar:
+        parcalar.setdefault(s.outfit_id, []).append(s)
+    return parcalar
+
+
+def kombin_kaydet(isim, not_, idler, herkese_acik):
+    """Kombini ve parçalarını tek transaction içinde kaydeder."""
+    conn = pyodbc.connect(BAGLANTI, timeout=5)  # transaction için autocommit kapalı
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO outfits (user_id, name, note, is_public, shared_at) "
+            "OUTPUT INSERTED.outfit_id "
+            "VALUES (?, ?, ?, ?, CASE WHEN ? = 1 THEN GETDATE() END)",
+            (uid(), isim, not_, int(herkese_acik), int(herkese_acik)),
+        )
+        yeni_id = cur.fetchone()[0]
+        for k in idler:
+            cur.execute(
+                "INSERT INTO outfit_items (outfit_id, item_id) "
+                "SELECT ?, item_id FROM clothing_items WHERE item_id = ? AND user_id = ?",
+                (yeni_id, int(k), uid()),
+            )
+        conn.commit()
+    except pyodbc.Error:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def foto_kaydet(dosya):
@@ -154,21 +226,18 @@ def anasayfa():
 @app.route("/dolap")
 @giris_gerekli
 def dolap():
-    parcalar = sorgula(
-        """
-        SELECT i.item_id, i.name, c.name AS category, co.name AS color,
-               co.hex_code, b.name AS brand, i.price, i.wear_count,
-               i.is_clean, i.image_url
-        FROM clothing_items i
-        JOIN categories c ON c.category_id = i.category_id
-        JOIN colors co    ON co.color_id   = i.color_id
-        LEFT JOIN brands b ON b.brand_id   = i.brand_id
-        WHERE i.user_id = ?
-        ORDER BY c.name, i.name
-        """,
-        (uid(),),
+    return render_template("closet.html", parcalar=parca_listesi(False), taki_mi=False)
+
+
+@app.route("/takilarim")
+@giris_gerekli
+def takilar():
+    return render_template(
+        "closet.html",
+        parcalar=parca_listesi(True),
+        taki_mi=True,
+        taki_id=taki_kategori_id(),
     )
-    return render_template("closet.html", parcalar=parcalar)
 
 
 @app.route("/parca-ekle", methods=["GET", "POST"])
@@ -237,10 +306,13 @@ def parca_ekle():
             conn.close()
 
         flash(f"'{isim}' dolabına eklendi.", "success")
+        if int(request.form["category_id"]) == taki_kategori_id():
+            return redirect(url_for("takilar"))
         return redirect(url_for("dolap"))
 
     return render_template(
         "add_item.html",
+        secili_kategori=request.args.get("kategori", type=int),
         kategoriler=sorgula("SELECT category_id, name FROM categories ORDER BY name"),
         renkler=sorgula("SELECT color_id, name FROM colors ORDER BY name"),
         markalar=sorgula("SELECT brand_id, name FROM brands ORDER BY name"),
@@ -261,6 +333,8 @@ def parca_foto(parca_id):
             (yol, parca_id, uid()),
         )
         flash("Fotoğraf kaydedildi.", "success")
+    if request.form.get("geri") == "takilar":
+        return redirect(url_for("takilar"))
     return redirect(url_for("dolap"))
 
 
@@ -278,29 +352,109 @@ def yika():
 def kombinler():
     liste = sorgula(
         """
-        SELECT outfit_id, outfit_name, items, item_count, times_worn
+        SELECT outfit_id, outfit_name, is_public, items, item_count, times_worn
         FROM v_outfit_details
         WHERE user_id = ?
         ORDER BY outfit_id
         """,
         (uid(),),
     )
-    satirlar = sorgula(
-        """
-        SELECT oi.outfit_id, i.name, i.image_url, co.hex_code
-        FROM outfit_items oi
-        JOIN outfits o        ON o.outfit_id = oi.outfit_id
-        JOIN clothing_items i ON i.item_id   = oi.item_id
-        JOIN colors co        ON co.color_id = i.color_id
-        WHERE o.user_id = ?
-        ORDER BY oi.outfit_id, i.category_id
-        """,
-        (uid(),),
+    parcalar = kombin_parcalari("o.user_id = ?", (uid(),))
+    return render_template(
+        "outfits.html",
+        kombinler=liste,
+        parcalar=parcalar,
+        takilar=parca_listesi(True),
     )
-    parcalar = {}
-    for s in satirlar:
-        parcalar.setdefault(s.outfit_id, []).append(s)
-    return render_template("outfits.html", kombinler=liste, parcalar=parcalar)
+
+
+@app.route("/kombin-olustur", methods=["GET", "POST"])
+@giris_gerekli
+def kombin_olustur():
+    if request.method == "POST":
+        isim = request.form.get("isim", "").strip()
+        idler = request.form.getlist("parca")
+        if not isim:
+            flash("Kombine bir isim ver.", "danger")
+        elif not idler:
+            flash("Kombine en az bir parça seç.", "danger")
+        else:
+            try:
+                kombin_kaydet(
+                    isim,
+                    request.form.get("not", "").strip() or None,
+                    idler,
+                    request.form.get("herkese_acik") == "1",
+                )
+            except pyodbc.Error as hata:
+                flash("Kombin kaydedilemedi: " + str(hata), "danger")
+            else:
+                flash(f"'{isim}' kombinlerine eklendi.", "success")
+                return redirect(url_for("kombinler"))
+
+    tum = parca_listesi(False) + parca_listesi(True)
+    gruplar = {}
+    for p in tum:
+        gruplar.setdefault(p.category, []).append(p)
+    return render_template("create_outfit.html", gruplar=gruplar)
+
+
+@app.route("/kombin/<int:kombin_id>/gorunurluk", methods=["POST"])
+@giris_gerekli
+def kombin_gorunurluk(kombin_id):
+    acik = request.form.get("herkese_acik") == "1"
+    sonuc = sorgula(
+        "EXEC usp_set_outfit_visibility @outfit_id = ?, @user_id = ?, @is_public = ?",
+        (kombin_id, uid(), int(acik)),
+    )
+    if not sonuc or sonuc[0].updated_count == 0:
+        flash("Böyle bir kombin bulunamadı.", "danger")
+    elif acik:
+        flash("Kombin paylaşıldı. Artık Keşfet sayfasında herkes görebilir.", "success")
+    else:
+        flash("Kombin gizlendi. Artık sadece sen görebilirsin.", "success")
+    return redirect(url_for("kombinler"))
+
+
+@app.route("/kombin/<int:kombin_id>/taki-ekle", methods=["POST"])
+@giris_gerekli
+def kombin_taki_ekle(kombin_id):
+    if not kombin_benim_mi(kombin_id):
+        flash("Böyle bir kombin bulunamadı.", "danger")
+        return redirect(url_for("kombinler"))
+    taki_id = request.form.get("taki_id", type=int)
+    try:
+        degistir(
+            """
+            INSERT INTO outfit_items (outfit_id, item_id)
+            SELECT ?, i.item_id
+            FROM clothing_items i
+            JOIN categories c ON c.category_id = i.category_id
+            WHERE i.item_id = ? AND i.user_id = ? AND c.name = ?
+              AND NOT EXISTS (SELECT 1 FROM outfit_items
+                              WHERE outfit_id = ? AND item_id = i.item_id)
+            """,
+            (kombin_id, taki_id, uid(), TAKI, kombin_id),
+        )
+        flash("Takı kombine eklendi.", "success")
+    except pyodbc.Error as hata:
+        flash("Takı eklenemedi: " + str(hata), "danger")
+    return redirect(url_for("kombinler"))
+
+
+@app.route("/kesfet")
+@giris_gerekli
+def kesfet():
+    liste = sorgula(
+        """
+        SELECT outfit_id, user_id, username, outfit_name, note, shared_at,
+               items, item_count
+        FROM v_public_outfits
+        ORDER BY shared_at DESC
+        """
+    )
+    parcalar = kombin_parcalari("o.is_public = ?", (1,))
+    return render_template("explore.html", kombinler=liste, parcalar=parcalar)
 
 
 @app.route("/kombin/<int:kombin_id>/giy", methods=["POST"])
@@ -373,28 +527,16 @@ def oner_kaydet():
         flash("Kaydedilecek parça yok.", "danger")
         return redirect(url_for("oner"))
 
-    conn = pyodbc.connect(BAGLANTI, timeout=5)  # transaction için autocommit kapalı
     try:
-        cur = conn.cursor()
-        cur.execute(
-            "INSERT INTO outfits (user_id, name, note) OUTPUT INSERTED.outfit_id "
-            "VALUES (?, ?, ?)",
-            (uid(), isim, "Renk uyumuna göre önerildi"),
+        kombin_kaydet(
+            isim,
+            "Renk uyumuna göre önerildi",
+            idler,
+            request.form.get("herkese_acik") == "1",
         )
-        yeni_id = cur.fetchone()[0]
-        for k in idler:
-            cur.execute(
-                "INSERT INTO outfit_items (outfit_id, item_id) "
-                "SELECT ?, item_id FROM clothing_items WHERE item_id = ? AND user_id = ?",
-                (yeni_id, int(k), uid()),
-            )
-        conn.commit()
     except pyodbc.Error as hata:
-        conn.rollback()
         flash("Kombin kaydedilemedi: " + str(hata), "danger")
         return redirect(url_for("oner"))
-    finally:
-        conn.close()
 
     flash(f"'{isim}' kombinlerine eklendi.", "success")
     return redirect(url_for("kombinler"))

@@ -56,6 +56,10 @@
       {% for p in oneri %}<input type="hidden" name="kiyafet" value="{{ p.item_id }}">{% endfor %}
       <input type="text" name="isim" class="form-control" style="max-width:280px"
              placeholder="Kombine bir isim ver (isteğe bağlı)">
+      <div class="form-check align-self-center">
+        <input class="form-check-input" type="checkbox" name="herkese_acik" value="1" id="paylas">
+        <label class="form-check-label" for="paylas">🌍 Keşfet'te paylaş</label>
+      </div>
       <button class="btn btn-success">💾 Bu kombini kaydet</button>
     </form>
     <p class="text-muted small mt-2">Beğenmediysen yukarıdaki butona tekrar bas, yeni bir öneri gelir.</p>

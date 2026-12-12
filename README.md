@@ -13,6 +13,9 @@ Veri Tabanı Yönetim Sistemleri dersi dönem projesi. Kullanıcılar kıyafetle
 - Kirli parçası olan kombinin giyilmesi veri tabanı tarafından engellenir
 - Mevsim ve etkinliğe göre renk uyumlu kombin önerisi
 - İstatistik view'ları: en az giyilenler, giyim başına maliyet
+- **Takılarım:** takılar ayrı bir bölümde tutulur, kombinlere eklenebilir; giyilince kirli sayılmaz
+- **Keşfet:** kombinler varsayılan olarak gizlidir; istenen kombin herkese açık paylaşılır ve tüm kullanıcılar Keşfet sayfasında görür
+- Elle kombin oluşturma (dolaptan ve takılardan parça seçerek)
 
 ## Veri tabanı
 
@@ -25,12 +28,13 @@ Veri Tabanı Yönetim Sistemleri dersi dönem projesi. Kullanıcılar kıyafetle
 | `sql/03_queries_views.sql` | Örnek sorgular ve view'lar |
 | `sql/04_triggers_procedures.sql` | Trigger ve stored procedure'ler |
 | `sql/05_color_matching.sql` | Renk uyum tablosu ve renk uyumlu öneri procedure'ü |
+| `sql/06_taki_ve_paylasim.sql` | Takı kategorisi, herkese açık kombinler, Keşfet view'ı, sahiplik trigger'ı (mevcut veriyi silmez) |
 
 ## Kurulum
 
 ### 1. Veri tabanı
 
-SQL Server Management Studio'da (SSMS) `sql` klasöründeki dosyaları **01'den 05'e sırayla**, her biri için yeni bir sorgu penceresinde çalıştırın.
+SQL Server Management Studio'da (SSMS) `sql` klasöründeki dosyaları **01'den 06'ya sırayla**, her biri için yeni bir sorgu penceresinde çalıştırın.
 
 > Örnek veri dosyasındaki kullanıcının şifresi yer tutucudur. Uygulamayı denemek için kayıt sayfasından yeni bir hesap oluşturun.
 
